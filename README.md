@@ -292,9 +292,3 @@ File koleksi tersedia di [`docs/TimAI_API.postman_collection.json`](docs/TimAI_A
 | 6 | Menolak Agent Run jika AI Agent nonaktif (`is_active=false`) | `POST /api/agent-runs` | `422` | Berhasil |
 | 7 | Menampilkan detail data tidak ditemukan | `GET /api/workspaces/999` | `404 Not Found` | Berhasil |
 | 8 | Menghapus data workspace / agent / run | `DELETE /api/{resource}/{id}` | `204 No Content` | Berhasil |
-
-### Dokumentasi Screenshot *(Opsional)*
-Simpan file screenshot pengujian Postman ke folder [`docs/screenshots/`](docs/screenshots/), lalu tampilkan di sini menggunakan format:
-```markdown
-![Pengujian Create Agent Run](docs/screenshots/create-agent-run.png)
-```
