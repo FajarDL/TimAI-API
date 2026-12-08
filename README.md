@@ -111,6 +111,7 @@ Base URL: `http://127.0.0.1:8000/api`
 ```
 
 ### Mencatat Eksekusi Prompt (`POST /api/agent-runs`)
+**Request:**
 ```json
 {
   "ai_agent_id": 1,
@@ -121,7 +122,108 @@ Base URL: `http://127.0.0.1:8000/api`
   "status": "completed"
 }
 ```
-Server otomatis mengisi `total_tokens` (`380`) dan `estimated_cost_usd`.
+
+**Response (`201 Created`):** *(server otomatis mengisi `total_tokens` dan `estimated_cost_usd`)*
+```json
+{
+  "data": {
+    "id": 10,
+    "ai_agent_id": 1,
+    "prompt_input": "Jelaskan fungsi Eager Loading di Laravel.",
+    "response_output": "Eager loading menggunakan with() untuk mengurangi query berulang.",
+    "input_tokens": 120,
+    "output_tokens": 260,
+    "total_tokens": 380,
+    "estimated_cost_usd": 0.000174,
+    "status": "completed",
+    "ai_agent": {
+      "id": 1,
+      "workspace_id": 1,
+      "name": "Laravel Code Mentor",
+      "role": "coder",
+      "model_name": "gemini-2.5-flash",
+      "system_prompt": "Bantu jelaskan konsep Laravel, migrasi database, dan REST API dengan bahasa sederhana.",
+      "is_active": true,
+      "workspace": {
+        "id": 1,
+        "name": "Tugas Kuliah Informatika",
+        "owner_name": "Mahasiswa Pemweb",
+        "description": "Ruang kerja AI untuk membantu riset materi, koding Laravel, dan review tugas kuliah.",
+        "created_at": "2026-12-08T14:06:17.000000Z",
+        "updated_at": "2026-12-08T14:06:17.000000Z"
+      },
+      "created_at": "2026-12-08T14:06:17.000000Z",
+      "updated_at": "2026-12-08T14:06:17.000000Z"
+    },
+    "created_at": "2026-12-08T15:19:31.000000Z",
+    "updated_at": "2026-12-08T15:19:31.000000Z"
+  }
+}
+```
+
+### Contoh Filter & Pagination (`GET /api/ai-agents?is_active=true&per_page=1`)
+**Response (`200 OK`):**
+```json
+{
+  "data": [
+    {
+      "id": 6,
+      "workspace_id": 3,
+      "name": "QA Test Planner",
+      "role": "reviewer",
+      "model_name": "gemini-2.5-flash",
+      "system_prompt": "Susun skenario pengujian API termasuk kasus positif dan validasi gagal.",
+      "is_active": true,
+      "agent_runs_count": 1,
+      "workspace": {
+        "id": 3,
+        "name": "Data & Product Analytics",
+        "owner_name": "Tim Produk",
+        "description": "Workspace analisis feedback pengguna dan laporan mingguan.",
+        "created_at": "2026-12-08T14:06:18.000000Z",
+        "updated_at": "2026-12-08T14:06:18.000000Z"
+      },
+      "created_at": "2026-12-08T14:06:18.000000Z",
+      "updated_at": "2026-12-08T14:06:18.000000Z"
+    }
+  ],
+  "links": {
+    "first": "http://localhost/api/ai-agents?is_active=true&per_page=1&page=1",
+    "last": "http://localhost/api/ai-agents?is_active=true&per_page=1&page=5",
+    "prev": null,
+    "next": "http://localhost/api/ai-agents?is_active=true&per_page=1&page=2"
+  },
+  "meta": {
+    "current_page": 1,
+    "from": 1,
+    "last_page": 5,
+    "path": "http://localhost/api/ai-agents",
+    "per_page": 1,
+    "to": 1,
+    "total": 5
+  }
+}
+```
+
+### Contoh Error Validasi Agent Nonaktif (`422 Unprocessable Content`)
+```json
+{
+  "message": "The selected AI agent is inactive and cannot accept runs.",
+  "errors": {
+    "ai_agent_id": [
+      "The selected AI agent is inactive and cannot accept runs."
+    ]
+  }
+}
+```
+
+### Contoh Data Tidak Ditemukan (`404 Not Found`)
+```json
+{
+  "message": "No query results for model [App\\Models\\Workspace] 999"
+}
+```
+*(Saat `APP_DEBUG=true`, Laravel juga menyertakan detail debug `exception`, `file`, `line`, dan `trace`.)*
 
 ## 7. Instalasi & Cara Menjalankan Project
 
@@ -161,14 +263,38 @@ php artisan serve
    php artisan serve
    ```
 
-## 8. Pengujian
+## 8. Pengujian & Hasil Percobaan
 
 ### Automated Test (PHPUnit)
 ```bash
 php artisan test
 ```
+Hasil pengujian otomatis (`10 passed`, `77 assertions`):
+- Perhitungan `total_tokens` & `estimated_cost_usd` (model dikenal, model kustom, dan 0 token)
+- CRUD, validasi nama unik, pagination, & 404 JSON pada `workspaces`
+- CRUD, filter `?is_active=`, & validasi filter pada `ai-agents`
+- CRUD, kalkulasi otomatis server, filter `?status=`, dan penolakan agent nonaktif (`422`) pada `agent-runs`
+- Idempotensi `AgenticWorkspaceSeeder`
 
-### Pengujian Manual dengan Postman
-1. Buka aplikasi **Postman** → klik **Import**.
-2. Pilih file [`docs/TimAI_API.postman_collection.json`](docs/TimAI_API.postman_collection.json).
-3. Pastikan server berjalan (`php artisan serve`), lalu coba request di masing-masing folder (`Workspaces`, `AI Agents`, `Agent Runs`).
+### Ringkasan Skenario Pengujian Postman
+File koleksi tersedia di [`docs/TimAI_API.postman_collection.json`](docs/TimAI_API.postman_collection.json).
+
+1. Buka aplikasi **Postman** → klik **Import** → pilih [`docs/TimAI_API.postman_collection.json`](docs/TimAI_API.postman_collection.json).
+2. Pastikan server berjalan (`php artisan serve`).
+
+| No | Skenario Pengujian | Endpoint | Status Code | Hasil |
+|---|---|---|---|---|
+| 1 | Menampilkan daftar workspace + pagination | `GET /api/workspaces?per_page=10` | `200 OK` | Berhasil |
+| 2 | Menambahkan workspace baru & cek duplikasi nama | `POST /api/workspaces` | `201 Created` / `422` | Berhasil |
+| 3 | Menampilkan daftar AI Agent aktif + relasi workspace | `GET /api/ai-agents?is_active=true` | `200 OK` | Berhasil |
+| 4 | Menambahkan & mengubah status AI Agent | `POST` / `PATCH /api/ai-agents/{id}` | `201` / `200 OK` | Berhasil |
+| 5 | Mencatat Agent Run + hitung otomatis token & biaya | `POST /api/agent-runs` | `201 Created` | Berhasil |
+| 6 | Menolak Agent Run jika AI Agent nonaktif (`is_active=false`) | `POST /api/agent-runs` | `422` | Berhasil |
+| 7 | Menampilkan detail data tidak ditemukan | `GET /api/workspaces/999` | `404 Not Found` | Berhasil |
+| 8 | Menghapus data workspace / agent / run | `DELETE /api/{resource}/{id}` | `204 No Content` | Berhasil |
+
+### Dokumentasi Screenshot *(Opsional)*
+Simpan file screenshot pengujian Postman ke folder [`docs/screenshots/`](docs/screenshots/), lalu tampilkan di sini menggunakan format:
+```markdown
+![Pengujian Create Agent Run](docs/screenshots/create-agent-run.png)
+```
